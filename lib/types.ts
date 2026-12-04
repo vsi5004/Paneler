@@ -55,16 +55,41 @@ export function hasRealSurface(topo: PanelTopology): boolean {
 }
 
 /**
- * The design's size: the largest distance between two of its boundary points,
- * in topology units. On a sphere that is the diameter; on a pyramid, an edge.
+ * The design's size: the largest distance across it, in topology units. On a
+ * sphere that is the diameter; on a pyramid, an edge. A real surface is
+ * measured over its whole mesh (a dome rises above its seams), from its
+ * extreme points along 64 directions, which lands within a fraction of a
+ * percent of the true width.
  */
 export function sizeAcross(topo: PanelTopology): number {
-  const vs = topo.vertices;
-  let best = 0;
-  for (let i = 0; i < vs.length; i++) {
-    for (let j = i + 1; j < vs.length; j++) best = Math.max(best, vs[i].distanceToSquared(vs[j]));
+  const points: Vector3[] = [];
+  if (topo.surface) {
+    const n = 64;
+    const best: { d: number; p: Vector3 | null }[] = Array.from({ length: 2 * n }, () => ({ d: -Infinity, p: null }));
+    const dirs = Array.from({ length: n }, (_, i) => {
+      const y = 1 - (2 * (i + 0.5)) / n;
+      const r = Math.sqrt(1 - y * y);
+      const a = i * 2.399963;
+      return [r * Math.cos(a), y, r * Math.sin(a)] as const;
+    });
+    for (const s of topo.surface.values()) {
+      for (const p of s.positions) {
+        dirs.forEach(([x, y, z], i) => {
+          const d = p.x * x + p.y * y + p.z * z;
+          if (d > best[2 * i].d) best[2 * i] = { d, p };
+          if (-d > best[2 * i + 1].d) best[2 * i + 1] = { d: -d, p };
+        });
+      }
+    }
+    for (const b of best) if (b.p) points.push(b.p);
+  } else {
+    points.push(...topo.vertices);
   }
-  return Math.sqrt(best);
+  let max = 0;
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) max = Math.max(max, points[i].distanceToSquared(points[j]));
+  }
+  return Math.sqrt(max);
 }
 
 export function shapeForVertexCount(n: number): PanelShape {

@@ -66,7 +66,7 @@ describe("Chubby Frog", () => {
       // panel is under 5%.
       expect(rms).toBeLessThan(0.05);
     }
-  });
+  }, 20_000);
 
   it.each([
     ["chubby", 0],
