@@ -46,6 +46,11 @@ export function subdivideTopology(
      * the concave mesher would only cost time.
      */
     allowDenseFans?: boolean;
+    /**
+     * Panels are flat faces, not patches of a sphere: each fan centre stays
+     * in its panel's plane instead of being lifted to the sphere's radius.
+     */
+    flat?: boolean;
   } = {},
 ): PanelTopology {
   if (levels < 1) {
@@ -93,11 +98,9 @@ export function subdivideTopology(
   for (const panel of topo.panels) {
     const triangles: [number, number, number][] = [];
 
-    const centroid = computeCentroid(
-      topo.vertices,
-      panel.vertexIndices,
-      vertexPanelCount,
-    );
+    const centroid = options.flat
+      ? flatCentroid(topo.vertices, panel.vertexIndices)
+      : computeCentroid(topo.vertices, panel.vertexIndices, vertexPanelCount);
 
     // Fan triangulation is only valid when the panel is star-shaped about
     // the centroid — otherwise fan lines exit the panel and the surface
@@ -266,6 +269,13 @@ function cloneTopology(topo: PanelTopology): PanelTopology {
     panels: topo.panels.map((p) => ({ ...p, vertexIndices: [...p.vertexIndices] })),
     edges: topo.edges.map((e) => ({ ...e })),
   };
+}
+
+/** Mean of a flat panel's corners: a point in its plane. */
+function flatCentroid(vertices: Vector3[], indices: readonly number[]): Vector3 {
+  const c = new Vector3();
+  for (const idx of indices) c.add(vertices[idx]);
+  return c.divideScalar(indices.length);
 }
 
 function computeCentroid(

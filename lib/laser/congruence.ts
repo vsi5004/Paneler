@@ -39,7 +39,7 @@ export function groupPanelsByCongruence(topo: PanelTopology): PanelClass[] {
     for (let i = 0; i < loop.length; i++) {
       const a = topo.vertices[loop[i]];
       const b = topo.vertices[loop[(i + 1) % loop.length]];
-      perimeter += a.angleTo(b) * sphereRadius;
+      perimeter += topo.surface ? a.distanceTo(b) : a.angleTo(b) * sphereRadius;
       cross.crossVectors(a, b);
       areaVec.add(cross);
     }

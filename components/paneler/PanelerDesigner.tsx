@@ -15,7 +15,7 @@ import {
   togglePanel,
   type PanelSelection,
 } from "@/lib/designState";
-import { isWavyPanel, type PaletteEntry, type PanelColors } from "@/lib/types";
+import { hasRealSurface, isWavyPanel, type PaletteEntry, type PanelColors } from "@/lib/types";
 import { useGlbDesign } from "@/lib/glb/useGlbDesign";
 import { fetchGlbBytes } from "@/lib/glb/prefetch";
 import { presetById } from "@/lib/topology/presets";
@@ -107,6 +107,9 @@ export function PanelerDesigner({
   const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
   const suedeEnabled = true;
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Import switch: on rebuilds a foreign model as a ball (the default); off
+  // keeps its real shape, one mesh object per panel.
+  const [projectImports, setProjectImports] = useState(true);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
@@ -546,12 +549,12 @@ export function PanelerDesigner({
         // A file-picker upload doesn't give us a writable handle, so saves
         // will need to re-prompt for a location. The "Open" flow does.
         fileHandleRef.current = null;
-        await loadFromBytes(new Uint8Array(buf));
+        await loadFromBytes(new Uint8Array(buf), { projectToSphere: projectImports });
       } catch (err) {
         loadFailed(err instanceof Error ? err.message : "GLB load failed");
       }
     },
-    [beginLoad, loadFailed, loadFromBytes, startFresh],
+    [beginLoad, loadFailed, loadFromBytes, startFresh, projectImports],
   );
 
   const handleOpen = useCallback(async () => {
@@ -564,11 +567,11 @@ export function PanelerDesigner({
       setUploadedName(opened.name);
       startFresh();
       fileHandleRef.current = opened.handle;
-      await loadFromBytes(opened.bytes);
+      await loadFromBytes(opened.bytes, { projectToSphere: projectImports });
     } catch (err) {
       loadFailed(err instanceof Error ? err.message : "Open failed");
     }
-  }, [beginLoad, loadFailed, loadFromBytes, startFresh]);
+  }, [beginLoad, loadFailed, loadFromBytes, startFresh, projectImports]);
 
   const handleSave = useCallback(async () => {
     setSaveState("saving");
@@ -670,6 +673,28 @@ export function PanelerDesigner({
               e.target.value = "";
             }}
           />
+          <label
+            className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"
+            title="On: imported models become balls. Off: they keep their shape (one mesh object per panel)."
+          >
+            <button
+              type="button"
+              role="switch"
+              aria-checked={projectImports}
+              aria-label="Project imports onto a sphere"
+              onClick={() => setProjectImports((v) => !v)}
+              className={`relative h-4 w-8 rounded-full border transition-colors ${
+                projectImports ? "border-primary bg-primary/30" : "border-border bg-muted"
+              }`}
+            >
+              <span
+                className={`absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full transition-all ${
+                  projectImports ? "left-[calc(100%-0.75rem)] bg-primary" : "left-1 bg-muted-foreground"
+                }`}
+              />
+            </button>
+            Sphere
+          </label>
           <Button
             variant="ghost"
             size="sm"
@@ -754,9 +779,9 @@ export function PanelerDesigner({
                     )}
                   </span>
                 )}
-                {uploadError && (
+                {(uploadError ?? design.error) && (
                   <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-destructive">
-                    {uploadError}
+                    {uploadError ?? design.error}
                   </span>
                 )}
               </div>
@@ -766,7 +791,7 @@ export function PanelerDesigner({
                 <div className="flex flex-1 flex-col">
                   <div className="flex min-h-0 flex-1 flex-col md:flex-row">
                     <CanvasFrame
-                      label="3D · Sphere"
+                      label={topology && hasRealSurface(topology) ? "3D · Model" : "3D · Sphere"}
                       className="flex-1"
                       actions={
                         topology ? (
@@ -874,6 +899,7 @@ export function PanelerDesigner({
                         holeCount={holeCount}
                         bunching={bunching}
                         panelTypes={panelTypes}
+                        realSurface={hasRealSurface(netTopology ?? topology)}
                       />
                       <div className="workshop-hairline my-5" />
                     </>

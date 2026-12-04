@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import { isWavyPanel, type PanelTopology } from "@/lib/types";
+import { hasRealSurface, isWavyPanel, sizeAcross, type PanelTopology } from "@/lib/types";
 import {
   flattenPanelUnscaled,
   symmetrizeWavyPanel,
@@ -19,6 +19,7 @@ import {
   MARGIN_MM,
   SAMPLE_STEP_MM,
   mmPerUnit,
+  mmPerUnitReal,
   curvatureFor,
 } from "./constants";
 import type { EdgeLength, LaserSettings, LaserTemplate, PanelClass } from "./types";
@@ -76,7 +77,9 @@ export function buildLaserTemplate(
   settings: LaserSettings,
   options: LaserTemplateOptions = {},
 ): LaserTemplate {
-  const scale = mmPerUnit(settings.diameterIn, options.gatherCorrection);
+  const scale = hasRealSurface(topo)
+    ? mmPerUnitReal(settings.diameterIn, sizeAcross(topo), options.gatherCorrection)
+    : mmPerUnit(settings.diameterIn, options.gatherCorrection);
   const unscaled = laserPanelOutline(topo, cls.representative, {
     seamTrueBands: options.seamTrueBands,
   });
@@ -938,10 +941,14 @@ function placeStitchHoles(
   };
 
   const sphereRadius = topo.vertices[loop[0]].length() || 1;
-  const edge3DLen = (i: number): number =>
-    topo.vertices[loop[i]].angleTo(topo.vertices[loop[(i + 1) % nEdges]]) *
-    sphereRadius *
-    mmScale;
+  const realSurface = hasRealSurface(topo);
+  // A real surface's boundary is sampled finely enough to be straight
+  // between points; a sphere's runs along great arcs.
+  const edge3DLen = (i: number): number => {
+    const a = topo.vertices[loop[i]];
+    const b = topo.vertices[loop[(i + 1) % nEdges]];
+    return (realSurface ? a.distanceTo(b) : a.angleTo(b) * sphereRadius) * mmScale;
+  };
   const runSpans = runs.map((run) => {
     const s0 = edgeStart.get(run[0]);
     if (s0 === undefined) return null;
@@ -1040,7 +1047,13 @@ function placeStitchHoles(
   // more than 20° (densified seams and circle arcs bend far less per
   // point). Returns each side's share of the run's holes, by length.
   const unitAt = (k: number) => topo.vertices[loop[(k + nEdges) % nEdges]].clone().normalize();
+  const pointAt = (k: number) => topo.vertices[loop[(k + nEdges) % nEdges]];
   const turnAt = (i: number) => {
+    if (realSurface) {
+      const back = pointAt(i - 1).clone().sub(pointAt(i));
+      const ahead = pointAt(i + 1).clone().sub(pointAt(i));
+      return Math.PI - back.angleTo(ahead);
+    }
     const v = unitAt(i);
     const tangent = (w: Vector3) => w.clone().sub(v.clone().multiplyScalar(w.dot(v)));
     return Math.PI - tangent(unitAt(i - 1)).angleTo(tangent(unitAt(i + 1)));

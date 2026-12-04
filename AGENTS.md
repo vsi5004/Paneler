@@ -29,6 +29,16 @@ A Paneler design is a binary glTF (`.glb`). Geometry, panel boundaries, and per-
 - The selection outline is the panel mesh's open edges after position-welding (`buildOpenEdgesGeometry` in `PanelerCanvas.tsx`) — never use angle-threshold `EdgesGeometry`, which sprays lines on steep puff bevels.
 <!-- END:paneler-shape-params -->
 
+<!-- BEGIN:paneler-real-surfaces -->
+# Real surfaces (designs that aren't balls)
+
+- A design either is a sphere (every step rebuilds panels from their corners as sphere patches; unchanged) or keeps its real shape. The second kind carries `PanelTopology.surface`, each panel's own triangle mesh, and its GLB has asset extras `surface: "mesh"`, so `parseDocument` reads every panel's mesh back as its surface. Sphere GLBs never carry the flag; keep every new step behind `hasRealSurface(topo)` so sphere output stays byte-identical (`scripts/sphere-baseline.ts` snapshots and diffs it).
+- Presets opt in with `projectToSphere: false` (`pyramid4`): faces are meshed flat in their own plane, with no projection or puff. Models are centred and scaled to radius 2, so the camera and lights frame them like a ball.
+- Imports with the Sphere switch off go through `lib/topology/extractSurface.ts`: one mesh object per panel, node transforms applied, closed and consistently wound, one outline per panel. Seam points are dropped only between two flat panels: a straight 3D seam on a curved panel still flattens to a curve.
+- Flattening is ARAP on the real mesh, seeded by projection onto the panel's best-fit plane. The hinge-unfold seed left symmetric panels lopsided. Outlines are straight between boundary samples (no bulge). Templates take seam lengths and corner turns from 3D chords. Size is the longest distance across (`sizeAcross`), and there's no gather by default, so flat faces cut at their true size.
+- Not done yet: seam detection by hard edges or UV seams on non-round imports, puff along surface normals, and fitting the camera to long models.
+<!-- END:paneler-real-surfaces -->
+
 <!-- BEGIN:paneler-stitch-holes -->
 # Stitch holes by count (footbag-rule templates)
 

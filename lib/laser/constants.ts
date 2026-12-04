@@ -101,6 +101,15 @@ export function mmPerUnit(
   return ((diameterIn * 25.4) / 2 / SPHERE_RADIUS) * gatherCorrection;
 }
 
+/**
+ * Millimeters per topology unit for a design that keeps its real shape:
+ * `sizeIn` is its largest dimension (see sizeAcross). No gather by default,
+ * so flat faces cut at their true size.
+ */
+export function mmPerUnitReal(sizeIn: number, sizeUnits: number, gatherCorrection = 1): number {
+  return ((sizeIn * 25.4) / (sizeUnits || 1)) * gatherCorrection;
+}
+
 /** Fresh default settings object (new designs, missing extras). */
 export function defaultLaserSettings(): LaserSettings {
   return {

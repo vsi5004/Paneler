@@ -55,6 +55,14 @@
     "shapeSignature": "4t"
   },
   {
+    "slug": "pyramid4",
+    "label": "4-Panel Pyramid",
+    "glbPath": "/presets/pyramid4.glb",
+    "thumbPath": "/presets/thumbs/pyramid4.glb",
+    "panelCount": 4,
+    "shapeSignature": "4t"
+  },
+  {
     "slug": "cube",
     "label": "Cube",
     "glbPath": "/presets/cube.glb",

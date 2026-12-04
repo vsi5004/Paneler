@@ -29,6 +29,12 @@ export interface BuildOptions {
   panelColors?: Record<string, string>;
   /** Preset provenance + shape param values; written to asset extras. */
   design?: DesignExtras;
+  /**
+   * The design keeps its real shape (not a sphere): written as asset extras
+   * `surface: "mesh"`, so the parser reads each panel's mesh back as its true
+   * surface (see PanelTopology.surface).
+   */
+  surface?: boolean;
 }
 
 /**
@@ -66,6 +72,9 @@ export function buildGlbDocument(
       presetId: options.design.presetId,
       params: { ...options.design.params },
     };
+  }
+  if (options.surface) {
+    assetExtras.surface = "mesh";
   }
   if (Object.keys(assetExtras).length > 0) {
     asset.extras = assetExtras;
@@ -197,22 +206,20 @@ export function buildGlbDocument(
   // outside the sphere so seams sit in front of the panel meshes from
   // every angle (mirrors the SEAM_RADIUS_BOOST trick in buildMeshGroup).
   const arcs = getBoundaryArcs(topo);
+  // A real surface isn't round, so a radial push could sink a seam into a
+  // concave part: push along the surface normal instead.
+  const seamPoint = options.surface
+    ? surfaceSeamOffset(topo, triLists)
+    : (v: Vector3) => v.clone().multiplyScalar(SEAM_RADIUS_BOOST);
   const seamSegments: number[] = [];
   for (const edge of topo.edges) {
     const lo = Math.min(edge.vertexA, edge.vertexB);
     const hi = Math.max(edge.vertexA, edge.vertexB);
     const arcVerts = arcs?.get(`${lo}-${hi}`) ?? [lo, hi];
     for (let i = 0; i < arcVerts.length - 1; i++) {
-      const a = topo.vertices[arcVerts[i]];
-      const b = topo.vertices[arcVerts[i + 1]];
-      seamSegments.push(
-        a.x * SEAM_RADIUS_BOOST,
-        a.y * SEAM_RADIUS_BOOST,
-        a.z * SEAM_RADIUS_BOOST,
-        b.x * SEAM_RADIUS_BOOST,
-        b.y * SEAM_RADIUS_BOOST,
-        b.z * SEAM_RADIUS_BOOST,
-      );
+      const a = seamPoint(topo.vertices[arcVerts[i]], arcVerts[i]);
+      const b = seamPoint(topo.vertices[arcVerts[i + 1]], arcVerts[i + 1]);
+      seamSegments.push(a.x, a.y, a.z, b.x, b.y, b.z);
     }
   }
   if (seamSegments.length > 0) {
@@ -272,3 +279,30 @@ function linearToSrgb(c: number): number {
 
 // Re-export for the bake script's convenience.
 export { Vector3 };
+
+/**
+ * Seam positions for a real surface: each boundary vertex moved out along the
+ * area-weighted normal of every triangle that touches it, by the same margin
+ * the sphere's radial boost gives at its radius.
+ */
+function surfaceSeamOffset(
+  topo: PanelTopology,
+  triLists: Map<string, [number, number, number][]>,
+): (v: Vector3, index: number) => Vector3 {
+  const normals = new Map<number, Vector3>();
+  const ab = new Vector3();
+  const ac = new Vector3();
+  for (const tris of triLists.values()) {
+    for (const [a, b, c] of tris) {
+      ab.subVectors(topo.vertices[b], topo.vertices[a]);
+      ac.subVectors(topo.vertices[c], topo.vertices[a]);
+      const n = new Vector3().crossVectors(ab, ac);
+      for (const i of [a, b, c]) normals.set(i, (normals.get(i) ?? new Vector3()).add(n));
+    }
+  }
+  const margin = (SEAM_RADIUS_BOOST - 1) * 2;
+  return (v, index) => {
+    const n = normals.get(index);
+    return n && n.lengthSq() > 0 ? v.clone().addScaledVector(n.normalize(), margin) : v.clone();
+  };
+}

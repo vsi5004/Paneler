@@ -62,6 +62,12 @@ interface LaserSettingsPanelProps {
    * curvature becomes one slider per type.
    */
   panelTypes: string[];
+  /**
+   * The design keeps its real shape (a pyramid, not a ball): size is its
+   * largest dimension, and there's no sphere bulge to scale, so the
+   * curvature sliders are hidden.
+   */
+  realSurface?: boolean;
 }
 
 /**
@@ -77,6 +83,7 @@ export function LaserSettingsPanel({
   holeCount,
   bunching,
   panelTypes,
+  realSurface = false,
 }: LaserSettingsPanelProps) {
   const first = (v: number | readonly number[]) =>
     Array.isArray(v) ? v[0] : (v as number);
@@ -94,7 +101,7 @@ export function LaserSettingsPanel({
         <div>
           <div className="mb-2 flex items-baseline justify-between">
             <label className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
-              Footbag size
+              {realSurface ? "Size (longest)" : "Footbag size"}
             </label>
             <span className="font-mono text-[10px] tabular-nums text-foreground">
               {values.diameterIn.toFixed(2)}in
@@ -300,7 +307,7 @@ export function LaserSettingsPanel({
           />
         </div>
         )}
-        {hasPolygonPanels &&
+        {hasPolygonPanels && !realSurface &&
           (panelTypes.length > 1 ? panelTypes : [null]).map((type) => {
             const pct = type === null ? values.curvaturePct : curvatureFor(values, type);
             return (

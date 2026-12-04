@@ -22,10 +22,44 @@ export interface PanelEdge {
   panelB: string | null;
 }
 
+/**
+ * A panel's real surface, for designs that aren't spheres: its own triangle
+ * mesh in topology units. `corners[i]` is the local index of
+ * `panel.vertexIndices[i]`, in boundary order.
+ */
+export interface PanelSurface {
+  positions: Vector3[];
+  triangles: [number, number, number][];
+  corners: number[];
+}
+
 export interface PanelTopology {
   vertices: Vector3[];
   panels: Panel[];
   edges: PanelEdge[];
+  /**
+   * Set when the design keeps its real shape instead of a sphere. Flattening,
+   * templates and seam lengths then measure these meshes; without it every
+   * panel is read as a patch of the sphere through its corners.
+   */
+  surface?: Map<string, PanelSurface>;
+}
+
+export function hasRealSurface(topo: PanelTopology): boolean {
+  return topo.surface !== undefined;
+}
+
+/**
+ * The design's size: the largest distance between two of its boundary points,
+ * in topology units. On a sphere that is the diameter; on a pyramid, an edge.
+ */
+export function sizeAcross(topo: PanelTopology): number {
+  const vs = topo.vertices;
+  let best = 0;
+  for (let i = 0; i < vs.length; i++) {
+    for (let j = i + 1; j < vs.length; j++) best = Math.max(best, vs[i].distanceToSquared(vs[j]));
+  }
+  return Math.sqrt(best);
 }
 
 export function shapeForVertexCount(n: number): PanelShape {

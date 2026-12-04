@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { isWavyPanel, type Panel, type PanelTopology } from "@/lib/types";
+import { hasRealSurface, isWavyPanel, type Panel, type PanelTopology } from "@/lib/types";
 import { arapFlattenBoundary } from "./arap";
 import { developBand } from "./bandDevelop";
 import { chooseRoot } from "./chooseRoot";
@@ -309,6 +309,12 @@ export function flattenPanelUnscaled(
   panel: Panel,
   topo: PanelTopology,
 ): PanelFlat {
+  // A real surface flattens its own mesh (ARAP). Its outline points are the
+  // boundary samples themselves, so every edge between them is straight.
+  if (hasRealSurface(topo)) {
+    const corners = arapFlattenBoundary(panel, topo);
+    if (corners) return { corners, sagittaRatios: corners.map(() => 0) };
+  }
   const n = panel.vertexIndices.length;
   const sphereRadius = topo.vertices[panel.vertexIndices[0]].length();
 
@@ -519,6 +525,9 @@ export function symmetrizeWavyPanel(
   topo: PanelTopology,
   options: FlattenOptions = {},
 ): PanelFlat | null {
+  // A real surface's mesh is the panel itself: there's no sphere chart to
+  // symmetrize, so it takes the plain mesh flatten.
+  if (hasRealSurface(topo)) return flattenPanelUnscaled(panel, topo);
   const useCount = new Map<number, number>();
   for (const p of topo.panels) {
     for (const vi of p.vertexIndices) {

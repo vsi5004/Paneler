@@ -364,6 +364,12 @@ export interface PresetEntry {
    */
   laserCornerHoles?: boolean;
   /**
+   * false: the design keeps its real shape (flat faces) instead of being
+   * projected onto a sphere. Its GLB is marked as a real surface, so
+   * flattening and templates measure the faces themselves.
+   */
+  projectToSphere?: false;
+  /**
    * Stitch holes set by count (the Holes-per-hex-edge slider) instead of
    * spacing — see LaserTemplateOptions.holeCount. `matchSide` names the
    * panels whose sides carry N − 2 holes, for the slider's label.
@@ -579,6 +585,14 @@ export const PRESETS: PresetEntry[] = [
   },
   { id: "trionda", label: "Trionda 2026", panels: 4, topology: trionda },
   { id: "tetra", label: "Tetrahedron", panels: 4, laserCornerHoles: true, topology: tetrahedron },
+  {
+    id: "pyramid4",
+    label: "4-Panel Pyramid",
+    panels: 4,
+    laserCornerHoles: true,
+    projectToSphere: false,
+    topology: tetrahedron,
+  },
   { id: "cube", label: "Cube", panels: 6, topology: cube },
   {
     id: "bagzuca",

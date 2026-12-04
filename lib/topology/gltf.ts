@@ -3,6 +3,7 @@ import { Vector3 } from "three";
 import {
   type Panel,
   type PanelEdge,
+  type PanelSurface,
   type PanelTopology,
   shapeForVertexCount,
 } from "@/lib/types";
@@ -67,6 +68,10 @@ export function parseDocument(doc: Document): ParsedGlb {
   const globalVertices: Vector3[] = [];
   const panels: Panel[] = [];
   const materials: PanelMaterialRef[] = [];
+  // A design that keeps its real shape carries each panel's mesh as its
+  // surface; a sphere design is rebuilt from corners alone.
+  const assetExtras = doc.getRoot().getAsset().extras as Record<string, unknown> | undefined;
+  const surface = assetExtras?.surface === "mesh" ? new Map<string, PanelSurface>() : undefined;
 
   // For each panel we'll compute its corner positions in boundary order, then
   // dedupe against globalVertices. Two corners from different panels at the
@@ -104,6 +109,21 @@ export function parseDocument(doc: Document): ParsedGlb {
       shape: shapeForVertexCount(cornerVertexIndices.length),
     });
 
+    if (surface) {
+      const indices = primitive.getIndices()?.getArray();
+      if (indices) {
+        const surfacePositions: Vector3[] = [];
+        for (let i = 0; i < positions.length; i += 3) {
+          surfacePositions.push(new Vector3(positions[i], positions[i + 1], positions[i + 2]));
+        }
+        const triangles: [number, number, number][] = [];
+        for (let i = 0; i + 2 < indices.length; i += 3) {
+          triangles.push([indices[i], indices[i + 1], indices[i + 2]]);
+        }
+        surface.set(panelId, { positions: surfacePositions, triangles, corners: [...cornerLocalIndices] });
+      }
+    }
+
     const material = primitive.getMaterial();
     if (material) {
       const base = material.getBaseColorFactor() as
@@ -120,7 +140,7 @@ export function parseDocument(doc: Document): ParsedGlb {
   const edges = buildEdges(panels);
 
   return {
-    topology: { vertices: globalVertices, panels, edges },
+    topology: { vertices: globalVertices, panels, edges, ...(surface ? { surface } : {}) },
     materials,
     document: doc,
     design: parseDesignExtras(doc),

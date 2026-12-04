@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import type { Panel, PanelTopology } from "@/lib/types";
+import { hasRealSurface, type Panel, type PanelTopology } from "@/lib/types";
 import type { Vec2 } from "./types";
 import { subdivideTopology, getPanelTriangles } from "@/lib/mesh/subdivide";
 
@@ -81,20 +81,29 @@ export function arapFlattenMesh(
   // instead — triangles placed one at a time, each rigidly hinged on an
   // already-placed neighbour. Near-developable strips unroll almost
   // exactly; ARAP then relaxes the small accumulated drift.
-  const center = panelCenter(panel, topo, positions3D, boundaryMeshIndex);
+  // A real surface isn't a patch of a sphere, so the Lambert seed doesn't
+  // apply: it always takes the hinge-unfold, which is exact on flat faces.
+  const realSurface = hasRealSurface(topo);
+  const center = realSurface ? new Vector3() : panelCenter(panel, topo, positions3D, boundaryMeshIndex);
   const sphereRadius = positions3D[0].length() || 1;
-  let maxAngDist = 0;
-  for (const p of positions3D) {
-    maxAngDist = Math.max(
-      maxAngDist,
-      Math.acos(
-        Math.min(1, Math.max(-1, p.clone().normalize().dot(center))),
-      ),
-    );
+  let maxAngDist = realSurface ? Infinity : 0;
+  if (!realSurface) {
+    for (const p of positions3D) {
+      maxAngDist = Math.max(
+        maxAngDist,
+        Math.acos(
+          Math.min(1, Math.max(-1, p.clone().normalize().dot(center))),
+        ),
+      );
+    }
   }
   let px: Float64Array = new Float64Array(nV);
   let py: Float64Array = new Float64Array(nV);
-  if (maxAngDist <= Math.PI * 0.55) {
+  const planar = realSurface ? planeProjection(positions3D, triangles) : null;
+  if (planar) {
+    px = planar.px;
+    py = planar.py;
+  } else if (maxAngDist <= Math.PI * 0.55) {
     const helper =
       Math.abs(center.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
     const tanU = new Vector3().crossVectors(center, helper).normalize();
@@ -184,7 +193,9 @@ export function arapFlattenMesh(
   };
 
   // --- Local/global ARAP iterations ---
-  const ITER = 20;
+  // The hinge unfold drifts on a curved real surface (a lopsided result on a
+  // symmetric panel at 20 rounds), so that case gets more.
+  const ITER = realSurface && !planar ? 100 : 20;
   const bx = new Float64Array(nV);
   const by = new Float64Array(nV);
   for (let iter = 0; iter < ITER; iter++) {
@@ -386,6 +397,41 @@ function unfoldInit(
   return { px, py };
 }
 
+/**
+ * Seed for a real-surface panel: its points projected onto the best-fit
+ * plane (area-weighted normal). Null when that folds a triangle over, as on
+ * a panel that wraps around; the hinge unfold handles those.
+ */
+function planeProjection(
+  positions3D: Vector3[],
+  triangles: [number, number, number][],
+): { px: Float64Array; py: Float64Array } | null {
+  const normal = new Vector3();
+  const ab = new Vector3();
+  const ac = new Vector3();
+  for (const [a, b, c] of triangles) {
+    ab.subVectors(positions3D[b], positions3D[a]);
+    ac.subVectors(positions3D[c], positions3D[a]);
+    normal.add(ab.cross(ac));
+  }
+  if (normal.lengthSq() === 0) return null;
+  normal.normalize();
+  const helper = Math.abs(normal.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+  const u = new Vector3().crossVectors(helper, normal).normalize();
+  const v = new Vector3().crossVectors(normal, u);
+  const px = new Float64Array(positions3D.length);
+  const py = new Float64Array(positions3D.length);
+  positions3D.forEach((p, i) => {
+    px[i] = p.dot(u);
+    py[i] = p.dot(v);
+  });
+  for (const [a, b, c] of triangles) {
+    const det = (px[b] - px[a]) * (py[c] - py[a]) - (py[b] - py[a]) * (px[c] - px[a]);
+    if (det <= 0) return null;
+  }
+  return { px, py };
+}
+
 function panelCenter(
   panel: Panel,
   topo: PanelTopology,
@@ -423,6 +469,16 @@ function meshForPanel(
   triangles: [number, number, number][];
   boundaryMeshIndex: Map<number, number>;
 } | null {
+  const real = topo.surface?.get(panel.id);
+  if (real) {
+    const boundaryMeshIndex = new Map<number, number>();
+    panel.vertexIndices.forEach((vi, i) => boundaryMeshIndex.set(vi, real.corners[i]));
+    return {
+      positions3D: real.positions.map((p) => p.clone()),
+      triangles: real.triangles.map((t) => [...t] as [number, number, number]),
+      boundaryMeshIndex,
+    };
+  }
   // Subdivide the WHOLE topology at a modest level (cached per topology —
   // wavy topologies are static; laser settings never rebuild them).
   const sub = subdividedCache.get(topo) ?? subdivideTopology(topo, 2);

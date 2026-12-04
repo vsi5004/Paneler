@@ -65,7 +65,7 @@ export interface UseGlbDesignResult {
   /** Load a GLB by HTTP URL — used for the preset/template list. */
   loadFromUrl: (url: string) => Promise<void>;
   /** Load from already-fetched bytes (file upload, R2 fetch). */
-  loadFromBytes: (bytes: Uint8Array) => Promise<void>;
+  loadFromBytes: (bytes: Uint8Array, options?: { projectToSphere?: boolean }) => Promise<void>;
 
   /** Replace the entire panelColors map. Mirrors changes onto the GLB document. */
   setPanelColors: (next: PanelColors | ((prev: PanelColors) => PanelColors)) => void;
@@ -201,7 +201,10 @@ export function useGlbDesign(): UseGlbDesignResult {
     }
   }, []);
 
-  const loadFromBytes = useCallback(async (newBytes: Uint8Array) => {
+  const loadFromBytes = useCallback(async (
+    newBytes: Uint8Array,
+    options: { projectToSphere?: boolean } = {},
+  ) => {
     cancelRegen();
     setLoading(true);
     setError(null);
@@ -213,7 +216,18 @@ export function useGlbDesign(): UseGlbDesignResult {
     // extraction fails, fall back to viewing the raw GLB and say why.
     try {
       const probe = await parseGlb(newBytes);
-      if (probe.topology.panels.length === 0) {
+      if (probe.topology.panels.length === 0 && options.projectToSphere === false) {
+        // Keep the model's real shape: one mesh object per panel.
+        const { extractSurfaceTopology } = await import(
+          "@/lib/topology/extractSurface"
+        );
+        const raw = extractSurfaceTopology(probe.document);
+        const doc = generateDocumentFromTopology(raw, {
+          assetName: "imported-model",
+          projectToSphere: false,
+        });
+        finalBytes = await serializeDocument(doc);
+      } else if (probe.topology.panels.length === 0) {
         const { extractBallTopology } = await import(
           "@/lib/topology/extractBall"
         );
@@ -224,7 +238,9 @@ export function useGlbDesign(): UseGlbDesignResult {
         finalBytes = await serializeDocument(doc);
       }
     } catch (err) {
-      importNoticeRef.current = `GLB has no Paneler panels and ball extraction failed (${
+      importNoticeRef.current = `${
+        options.projectToSphere === false ? "Panel import" : "Ball extraction"
+      } failed (${
         err instanceof Error ? err.message : String(err)
       }) — showing the raw model`;
     }

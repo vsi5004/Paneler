@@ -284,6 +284,8 @@ function useGlbGroup(bytes: Uint8Array | null, onError?: () => void): Group | nu
             mesh.userData.originalColor = `#${mat.color.getHexString()}`;
           }
         });
+        const extras = gltf.asset?.extras as Record<string, unknown> | undefined;
+        gltf.scene.userData.realSurface = extras?.surface === "mesh";
         setGroup(gltf.scene as unknown as Group);
       },
       (err) => {
@@ -444,7 +446,11 @@ function PanelGroup({
         const positions = edges.getAttribute("position").array as Float32Array;
         edges.dispose();
         mesh.geometry.computeBoundingSphere();
-        const facing = mesh.localToWorld(mesh.geometry.boundingSphere!.center.clone()).normalize();
+        const center = mesh.localToWorld(mesh.geometry.boundingSphere!.center.clone());
+        // On a sphere a panel faces away from the centre; a real surface's
+        // panel faces along its own normal, seen from its own centre.
+        const realSurface = group.userData.realSurface === true;
+        const facing = realSurface ? panelNormal(mesh) : center.clone().normalize();
         for (const [color, width, order] of SELECTION_OUTLINE) {
           const geometry = new LineSegmentsGeometry().setPositions(positions);
           const material = new LineMaterial({ color, linewidth: width, depthTest: false });
@@ -453,6 +459,7 @@ function PanelGroup({
           outline.raycast = () => {};
           outline.renderOrder = order;
           outline.userData.facing = facing;
+          if (realSurface) outline.userData.facingFrom = center;
           mesh.add(outline);
           outlinesRef.current.push(outline);
         }
@@ -471,9 +478,11 @@ function PanelGroup({
 
   useFrame(({ camera }) => {
     if (outlinesRef.current.length === 0) return;
-    const toCamera = camera.position.clone().normalize();
+    const toCameraFromOrigin = camera.position.clone().normalize();
     for (const outline of outlinesRef.current) {
       const facing = outline.userData.facing as Vec3 | undefined;
+      const from = outline.userData.facingFrom as Vec3 | undefined;
+      const toCamera = from ? camera.position.clone().sub(from).normalize() : toCameraFromOrigin;
       // three.js scene objects are mutable by design; this is per-frame view state, not React state.
       // eslint-disable-next-line react-hooks/immutability
       outline.visible = !facing || facing.dot(toCamera) > OUTLINE_FACING;
@@ -639,4 +648,23 @@ function CaptureRig({
   }, [gl, scene, camera, onReady]);
 
   return null;
+}
+
+/** Area-weighted mean normal of a panel mesh, in world space. */
+function panelNormal(mesh: Mesh): Vec3 {
+  const pos = mesh.geometry.getAttribute("position");
+  const index = mesh.geometry.getIndex();
+  const n = new Vec3();
+  const a = new Vec3();
+  const b = new Vec3();
+  const c = new Vec3();
+  const count = index ? index.count : pos.count;
+  for (let i = 0; i + 2 < count; i += 3) {
+    const [ia, ib, ic] = index ? [index.getX(i), index.getX(i + 1), index.getX(i + 2)] : [i, i + 1, i + 2];
+    a.fromBufferAttribute(pos, ia);
+    b.fromBufferAttribute(pos, ib).sub(a);
+    c.fromBufferAttribute(pos, ic).sub(a);
+    n.add(b.cross(c));
+  }
+  return n.transformDirection(mesh.matrixWorld);
 }
