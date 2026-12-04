@@ -30,7 +30,7 @@ import {
   truncatedOctahedronFamily,
 } from "./truncationFamily";
 import { frogColors, frogDisplace, frogTopology } from "./frog";
-import { frog32Colors, frog32Displace, frog32Topology } from "./frog32";
+import { cuteFrogColors, cuteFrogDisplace, cuteFrogTopology } from "./cuteFrog";
 
 // -----------------------------------------------------------------------------
 // Presets
@@ -619,24 +619,18 @@ export const PRESETS: PresetEntry[] = [
     defaultColors: (topo) => frogColors(topo),
   },
   {
-    id: "frog32",
+    id: "cutefrog",
     label: "Cute Frog",
-    panels: 32,
-    // The 32-panel footbag underneath, stitched by its proven convention.
-    laserHoleCount: SOCCER_HOLE_COUNT,
-    laserDefaults: { hexEdgeHoles: 8, diameterIn: 2.2 },
-    // Stitched like the 32-panel footbag, so it gathers like one
-    // (GATHER_CORRECTION; importing it here would close an import cycle).
-    gatherCorrection: 1.18,
+    panels: 31,
+    // Every frog seam is stitched, short ones included.
+    laserDefaults: { shortEdgeHoles: true, diameterIn: 2.4 },
     params: [
       { key: "chubby", label: "Chubbiness", min: 0, max: 200, step: 5, defaultValue: 100, unit: "%" },
-      // Past 120% the eye domes flatten with over 8% RMS stretch.
-      { key: "eyes", label: "Eye bulge", min: 40, max: 120, step: 5, defaultValue: 100, unit: "%" },
-      { key: "legs", label: "Leg bulge", min: 0, max: 150, step: 5, defaultValue: 100, unit: "%" },
+      { key: "eyes", label: "Eye size", min: 70, max: 120, step: 5, defaultValue: 100, unit: "%" },
     ],
-    topology: (radius?: number) => frog32Topology(radius),
-    displace: (params) => frog32Displace(params),
-    defaultColors: (topo) => frog32Colors(topo),
+    topology: (radius?: number, params?: PresetParams) => cuteFrogTopology(radius, params),
+    displace: (params) => cuteFrogDisplace(params),
+    defaultColors: (topo, params) => cuteFrogColors(topo, params),
   },
   {
     id: "pyramid4",

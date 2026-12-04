@@ -33,8 +33,12 @@ export function coarseFlattenMesh(
   const { positions, triangles } = surface;
   if (positions.length <= MAX_VERTS) return null;
 
-  // Best-fit plane, with u × v along the outward normal so CCW in (u, v)
-  // is the surface's outward winding.
+  // The chart: the panel seen from its best-fit normal, else from its own
+  // centre (better for a dome on a round body, whose steep base wall made the
+  // best-fit view's outline cross itself), else halfway between. A view is
+  // usable when its outline is simple and under 2% of the area folds over
+  // (the lift below skips folded triangles, which is close enough for a few
+  // on the steepest edges).
   const normal = new Vector3();
   const ab = new Vector3();
   const ac = new Vector3();
@@ -45,24 +49,13 @@ export function coarseFlattenMesh(
   }
   if (normal.lengthSq() === 0) return null;
   normal.normalize();
-  const helper = Math.abs(normal.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
-  const u = new Vector3().crossVectors(helper, normal).normalize();
-  const v = new Vector3().crossVectors(normal, u);
-  const px = positions.map((p) => p.dot(u));
-  const py = positions.map((p) => p.dot(v));
+  const radial = positions.reduce((m, p) => m.add(p), new Vector3()).normalize();
+  const views = [normal, radial, normal.clone().add(radial).normalize()];
+  const chart = views.map((n) => planeChart(positions, triangles, surface.corners, n)).find((c) => c !== null);
+  if (!chart) return null;
+  const { px, py } = chart;
   const signed = (a: number, b: number, c: number) =>
     (px[b] - px[a]) * (py[c] - py[a]) - (py[b] - py[a]) * (px[c] - px[a]);
-  // A few triangles on the steepest edges may fold over in the plane; the
-  // lift below then finds one of the overlapping ones, which is close enough.
-  // Past 2% of the area the projection isn't a fair chart of the panel.
-  let total = 0;
-  let folded = 0;
-  for (const [a, b, c] of triangles) {
-    const d = signed(a, b, c);
-    total += Math.abs(d);
-    if (d <= 0) folded += Math.abs(d);
-  }
-  if (folded > 0.02 * total) return null;
 
   const contour = surface.corners.map((i, k) => new IndexedPoint(px[i], py[i], k));
   let area = 0;
@@ -170,4 +163,41 @@ export function coarseFlattenMesh(
   const boundaryMeshIndex = new Map<number, number>();
   panel.vertexIndices.forEach((vi, k) => boundaryMeshIndex.set(vi, k));
   return { positions3D, triangles: out, boundaryMeshIndex };
+}
+
+/**
+ * The panel projected along `n` (u × v = n, so CCW is the outward winding),
+ * or null when its outline crosses itself or over 2% of its area folds.
+ */
+function planeChart(
+  positions: Vector3[],
+  triangles: [number, number, number][],
+  corners: number[],
+  n: Vector3,
+): { px: number[]; py: number[] } | null {
+  if (n.lengthSq() === 0) return null;
+  const helper = Math.abs(n.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+  const u = new Vector3().crossVectors(helper, n).normalize();
+  const v = new Vector3().crossVectors(n, u);
+  const px = positions.map((p) => p.dot(u));
+  const py = positions.map((p) => p.dot(v));
+  let total = 0;
+  let folded = 0;
+  for (const [a, b, c] of triangles) {
+    const d = (px[b] - px[a]) * (py[c] - py[a]) - (py[b] - py[a]) * (px[c] - px[a]);
+    total += Math.abs(d);
+    if (d <= 0) folded += Math.abs(d);
+  }
+  if (folded > 0.02 * total) return null;
+  const m = corners.length;
+  const side = (i: number, j: number, k: number) =>
+    Math.sign((px[corners[j]] - px[corners[i]]) * (py[corners[k]] - py[corners[i]]) - (py[corners[j]] - py[corners[i]]) * (px[corners[k]] - px[corners[i]]));
+  for (let i = 0; i < m; i++) {
+    for (let j = i + 2; j < m; j++) {
+      if (i === 0 && j === m - 1) continue;
+      const [a, b, c, d] = [i, (i + 1) % m, j, (j + 1) % m];
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return null;
+    }
+  }
+  return { px, py };
 }
