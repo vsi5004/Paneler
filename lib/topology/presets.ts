@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import type { HoleCountConvention } from "@/lib/laser/template";
 import type { LaserSettings } from "@/lib/laser/types";
 import { panelId, type PanelColors, type PanelTopology } from "@/lib/types";
@@ -51,6 +51,16 @@ export function tetrahedron(radius = 1): PanelTopology {
     ],
     radius,
   );
+}
+
+/** A tetrahedron standing on a face, apex up, so it reads as a pyramid. */
+export function pyramid4(radius = 1): PanelTopology {
+  const t = tetrahedron(radius);
+  const upright = new Quaternion().setFromUnitVectors(
+    new Vector3(1, 1, 1).normalize(),
+    new Vector3(0, 1, 0),
+  );
+  return { ...t, vertices: t.vertices.map((v) => v.clone().applyQuaternion(upright)) };
 }
 
 export function cube(radius = 1): PanelTopology {
@@ -591,7 +601,7 @@ export const PRESETS: PresetEntry[] = [
     panels: 4,
     laserCornerHoles: true,
     projectToSphere: false,
-    topology: tetrahedron,
+    topology: pyramid4,
   },
   { id: "cube", label: "Cube", panels: 6, topology: cube },
   {

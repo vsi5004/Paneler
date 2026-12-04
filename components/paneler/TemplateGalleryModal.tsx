@@ -14,6 +14,7 @@ import {
   Box3,
   DirectionalLight,
   Group,
+  type Mesh,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -190,12 +191,30 @@ const SNAPSHOT_TURN = 0.6;
 const snapshotCache = new Map<string, string>();
 let snapshotRenderer: WebGLRenderer | null = null;
 
-/** Center a model and scale its largest side to 1.8, as the card frames it. */
+/**
+ * Center a model and scale its largest side to 1.8, as the card frames it. A
+ * model that isn't a ball is fitted by its bounding sphere instead, so a
+ * corner turned toward the camera can't run off the card.
+ */
 function fitModel(obj: Object3D) {
   const box = new Box3().setFromObject(obj);
   const center = new Vector3();
   box.getCenter(center);
   obj.position.sub(center);
+  if (obj.userData.realSurface) {
+    let radius = 0;
+    const p = new Vector3();
+    obj.traverse((child) => {
+      const mesh = child as Mesh;
+      if (!mesh.isMesh || !mesh.visible) return;
+      const pos = mesh.geometry.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        radius = Math.max(radius, p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).distanceTo(center));
+      }
+    });
+    if (radius > 0) obj.scale.setScalar(1.0 / radius);
+    return;
+  }
   const size = new Vector3();
   box.getSize(size);
   const maxDim = Math.max(size.x, size.y, size.z);
@@ -261,6 +280,8 @@ function GlbThumbnail({ glbPath, label }: { glbPath: string; label: string }) {
                 obj.visible = false;
               }
             });
+            const extras = gltf.asset?.extras as Record<string, unknown> | undefined;
+            gltf.scene.userData.realSurface = extras?.surface === "mesh";
             sceneCache.set(glbPath, gltf.scene);
             setScene(gltf.scene.clone());
           },
