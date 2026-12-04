@@ -32,6 +32,9 @@ export const DEFAULT_BITE_DEPTH_MM = 2;
 export const DEFAULT_DIAMETER_IN = 1.8;
 export const MIN_DIAMETER_IN = 1.5;
 export const MAX_DIAMETER_IN = 2.5;
+/** Size range for real-surface designs (longest dimension), plush kits included. */
+export const MIN_REAL_SIZE_IN = 1;
+export const MAX_REAL_SIZE_IN = 8;
 export const MIN_BITE_DEPTH_MM = 0.5;
 export const MAX_BITE_DEPTH_MM = 4;
 /**

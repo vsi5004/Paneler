@@ -243,6 +243,7 @@ export function subdivideTopology(
     id: p.id,
     vertexIndices: [...p.vertexIndices],
     shape: shapeForVertexCount(p.vertexIndices.length),
+    ...(p.label ? { label: p.label } : {}),
   }));
 
   const result: PanelTopology & {

@@ -195,6 +195,7 @@ export function buildGlbDocument(
       .setExtras({
         panelId: panel.id,
         shape: panel.shape,
+        ...(panel.label ? { label: panel.label } : {}),
         cornerLocalIndices,
       });
 

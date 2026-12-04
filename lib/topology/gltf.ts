@@ -107,6 +107,7 @@ export function parseDocument(doc: Document): ParsedGlb {
       id: panelId,
       vertexIndices: cornerVertexIndices,
       shape: shapeForVertexCount(cornerVertexIndices.length),
+      ...(typeof extras?.label === "string" ? { label: extras.label } : {}),
     });
 
     if (surface) {

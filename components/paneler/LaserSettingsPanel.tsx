@@ -8,11 +8,13 @@ import {
   MAX_CORNER_MARGIN_MM,
   MAX_CURVATURE_PCT,
   MAX_DIAMETER_IN,
+  MAX_REAL_SIZE_IN,
   MAX_HOLE_SPACING_MM,
   MIN_BITE_DEPTH_MM,
   MIN_CORNER_MARGIN_MM,
   MIN_CURVATURE_PCT,
   MIN_DIAMETER_IN,
+  MIN_REAL_SIZE_IN,
   MIN_HOLE_SPACING_MM,
   MAX_HEX_EDGE_HOLES,
   MIN_HEX_EDGE_HOLES,
@@ -109,8 +111,8 @@ export function LaserSettingsPanel({
           </div>
           <Slider
             value={[values.diameterIn]}
-            min={MIN_DIAMETER_IN}
-            max={MAX_DIAMETER_IN}
+            min={realSurface ? MIN_REAL_SIZE_IN : MIN_DIAMETER_IN}
+            max={realSurface ? MAX_REAL_SIZE_IN : MAX_DIAMETER_IN}
             step={0.05}
             onValueChange={(v) => onChange({ diameterIn: first(v) })}
           />

@@ -154,6 +154,7 @@ export function generateTemplateDocument(
     design: { presetId, params: resolved },
     warp: preset.warp?.(resolved),
     ...(preset.projectToSphere === false ? { projectToSphere: false } : {}),
+    ...(preset.displace ? { displace: preset.displace(resolved) } : {}),
     ...options,
   });
 }
@@ -178,6 +179,11 @@ export function generateDocumentFromTopology(
      * projection, no puff) and the GLB is marked as a real surface.
      */
     projectToSphere?: boolean;
+    /**
+     * Push every vertex of the sphere mesh out to a real shape (see
+     * PresetEntry.displace); the GLB is then marked as a real surface.
+     */
+    displace?: (v: Vector3) => void;
   },
 ): Document {
   if (options.projectToSphere === false) {
@@ -203,6 +209,15 @@ export function generateDocumentFromTopology(
   });
   if (options.warp) for (const v of subdivided.vertices) options.warp(v);
   projectToSphere(subdivided, SPHERE_RADIUS);
+  if (options.displace) {
+    for (const v of subdivided.vertices) options.displace(v);
+    return buildGlbDocument(fitToSphereFrame(subdivided), {
+      assetName: options.assetName,
+      panelColors: options.panelColors,
+      design: options.design,
+      surface: true,
+    });
+  }
   puffPanels(subdivided, SPHERE_RADIUS, PANEL_PUFF);
 
   return buildGlbDocument(subdivided, {

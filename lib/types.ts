@@ -13,6 +13,11 @@ export interface Panel {
   /** Ordered loop of indices into PanelTopology.vertices, defining the panel boundary. */
   vertexIndices: number[];
   shape: PanelShape;
+  /**
+   * What the maker calls this piece ("Belly", "Eye"), for designs whose
+   * panels aren't named by shape. Templates take it as their label.
+   */
+  label?: string;
 }
 
 export interface PanelEdge {

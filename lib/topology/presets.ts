@@ -29,6 +29,7 @@ import {
   truncatedIcosahedronFamily,
   truncatedOctahedronFamily,
 } from "./truncationFamily";
+import { frogColors, frogDisplace, frogTopology } from "./frog";
 
 // -----------------------------------------------------------------------------
 // Presets
@@ -380,6 +381,12 @@ export interface PresetEntry {
    */
   projectToSphere?: false;
   /**
+   * A real shape built from a sphere: panels are laid out and meshed on the
+   * sphere, then every vertex is pushed out to the shape (the Chubby Frog).
+   * The GLB is marked as a real surface, like `projectToSphere: false`.
+   */
+  displace?: (params: PresetParams) => (v: Vector3) => void;
+  /**
    * Stitch holes set by count (the Holes-per-hex-edge slider) instead of
    * spacing — see LaserTemplateOptions.holeCount. `matchSide` names the
    * panels whose sides carry N − 2 holes, for the slider's label.
@@ -595,6 +602,21 @@ export const PRESETS: PresetEntry[] = [
   },
   { id: "trionda", label: "Trionda 2026", panels: 4, topology: trionda },
   { id: "tetra", label: "Tetrahedron", panels: 4, laserCornerHoles: true, topology: tetrahedron },
+  {
+    id: "frog",
+    label: "Chubby Frog",
+    panels: 13,
+    // Every frog seam is stitched, short ones included.
+    laserDefaults: { shortEdgeHoles: true, diameterIn: 2.4 },
+    params: [
+      { key: "chubby", label: "Chubbiness", min: 0, max: 200, step: 5, defaultValue: 100, unit: "%" },
+      { key: "eyes", label: "Eye size", min: 60, max: 140, step: 5, defaultValue: 100, unit: "%" },
+      { key: "legs", label: "Leg size", min: 60, max: 140, step: 5, defaultValue: 100, unit: "%" },
+    ],
+    topology: (radius?: number, params?: PresetParams) => frogTopology(radius, params),
+    displace: (params) => frogDisplace(params),
+    defaultColors: (topo) => frogColors(topo),
+  },
   {
     id: "pyramid4",
     label: "4-Panel Pyramid",

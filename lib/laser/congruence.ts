@@ -106,14 +106,20 @@ export function groupPanelsByCongruence(topo: PanelTopology): PanelClass[] {
     if (shape === "polygon") return "Panel";
     return shape.charAt(0).toUpperCase() + shape.slice(1);
   };
+  // A cluster whose panels all carry the same label (the frog's "Eye") is
+  // named by it; the rest by shape.
+  const labelOf = (c: (typeof clusters)[number]) => {
+    const label = c.members[0].panel.label;
+    return label && c.members.every((m) => m.panel.label === label) ? label : undefined;
+  };
   const nameTotals = new Map<string, number>();
   for (const c of clusters) {
-    const name = nameOf(c.cornerCount);
+    const name = labelOf(c) ?? nameOf(c.cornerCount);
     nameTotals.set(name, (nameTotals.get(name) ?? 0) + 1);
   }
   const nameSeen = new Map<string, number>();
   return clusters.map((cluster, index) => {
-    const base = nameOf(cluster.cornerCount);
+    const base = labelOf(cluster) ?? nameOf(cluster.cornerCount);
     const seen = nameSeen.get(base) ?? 0;
     nameSeen.set(base, seen + 1);
     const label =

@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { hasRealSurface, type Panel, type PanelTopology } from "@/lib/types";
 import type { Vec2 } from "./types";
 import { subdivideTopology, getPanelTriangles } from "@/lib/mesh/subdivide";
+import { coarseFlattenMesh } from "./coarseSurface";
 
 /**
  * As-rigid-as-possible (ARAP) flattening of one panel's curved surface.
@@ -471,6 +472,8 @@ function meshForPanel(
 } | null {
   const real = topo.surface?.get(panel.id);
   if (real) {
+    const coarse = coarseFlattenMesh(panel, real);
+    if (coarse) return coarse;
     const boundaryMeshIndex = new Map<number, number>();
     panel.vertexIndices.forEach((vi, i) => boundaryMeshIndex.set(vi, real.corners[i]));
     return {
