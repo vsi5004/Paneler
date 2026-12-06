@@ -336,21 +336,12 @@
     "shapeSignature": "6q+32h",
     "params": [
       {
-        "key": "squareSize",
-        "label": "Square size",
-        "min": 80,
-        "max": 115,
+        "key": "shortEdge",
+        "label": "Short edge",
+        "min": 6,
+        "max": 40,
         "step": 1,
-        "defaultValue": 100,
-        "unit": "%"
-      },
-      {
-        "key": "hexSize",
-        "label": "Corner hexagon size",
-        "min": 90,
-        "max": 110,
-        "step": 1,
-        "defaultValue": 100,
+        "defaultValue": 28.686,
         "unit": "%"
       }
     ]

@@ -241,8 +241,18 @@ export function hexCapped38(radius = 1, pentScale = 1, hexScale = 1): PanelTopol
 
 // ── Cube-and-corner 38: 6 squares + 8 hexagons stitched, 24 filler hexagons ──
 
-export const CUBE_CORNER_SQUARE_RADIUS = 18.35 * DEG;
-export const CUBE_CORNER_HEX_RADIUS = 28.02 * DEG;
+const AXIS_TO_CORNER = Math.acos(1 / Math.sqrt(3));
+const CORNER_TO_CORNER = Math.acos(1 / 3);
+/** The short side when the squares shrink to points: 100% on the slider. */
+const CUBE_CORNER_SHORT_SPAN = 2 * AXIS_TO_CORNER - CORNER_TO_CORNER;
+
+/** Default short side: 4.00mm corner stitch to corner stitch at the template's 1.8in and 8 holes. */
+export const CUBE_CORNER_SHORT_DEFAULT = 28.686;
+
+/** Cube-and-corner 38's filler short side, as an angle on the unit sphere. */
+export function cubeCornerShortAngle(shortEdgePct: number): number {
+  return (shortEdgePct / 100) * CUBE_CORNER_SHORT_SPAN;
+}
 
 /** Tetrakis hexahedron: the 6 axes and 8 cube corners, each cube face split into 4. */
 function tetrakisParent(): Parent {
@@ -264,9 +274,14 @@ function tetrakisParent(): Parent {
   return { centers, faces: orient(centers, faces) };
 }
 
-export function cubeCorner38(radius = 1, squareScale = 1, hexScale = 1): PanelTopology {
-  const rs = CUBE_CORNER_SQUARE_RADIUS * squareScale;
-  const rh = CUBE_CORNER_HEX_RADIUS * hexScale;
+/**
+ * Every filler short side is `shortEdgePct` of the span: a hexagon exactly
+ * (corner-to-corner − axis-to-corner) wider than a square leaves the short
+ * sides along both kinds of parent edge the same length.
+ */
+export function cubeCorner38(radius = 1, shortEdgePct = CUBE_CORNER_SHORT_DEFAULT): PanelTopology {
+  const rs = (CUBE_CORNER_SHORT_SPAN - cubeCornerShortAngle(shortEdgePct)) / 2;
+  const rh = rs + CORNER_TO_CORNER - AXIS_TO_CORNER;
   return toTopology(buildNet(tetrakisParent(), { radius: (v) => (v < 6 ? rs : rh) }), radius);
 }
 

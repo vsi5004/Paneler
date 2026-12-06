@@ -17,7 +17,7 @@ import { teamgeist } from "./teamgeist";
 import { orbita } from "./orbita";
 import { scaleSeamAmplitude } from "./seamAmplitudeWarp";
 import { BAGZUCA_SWIRL, bagzuca } from "./bagzuca";
-import { cubeCorner38, hexCapped38, starBag } from "./footbagRule";
+import { CUBE_CORNER_SHORT_DEFAULT, cubeCorner38, cubeCornerShortAngle, hexCapped38, starBag } from "./footbagRule";
 import {
   kaleidoscopeColors,
   kaleidoscopeTopology,
@@ -819,9 +819,23 @@ export const PRESETS: PresetEntry[] = [
     panels: 38,
     laserHoleCount: CUBECORNER_HOLE_COUNT,
     laserDefaults: { hexEdgeHoles: 8 },
-    params: [sizeParam("squareSize", "Square size", 80, 115), sizeParam("hexSize", "Corner hexagon size", 90, 110)],
-    topology: (radius?: number, params?: PresetParams) =>
-      cubeCorner38(radius, (params?.squareSize ?? 100) / 100, (params?.hexSize ?? 100) / 100),
+    params: [
+      {
+        // Every filler short side, as a percent of its length when the
+        // squares shrink to points; the panel sizes follow from it. Shown,
+        // and stepped, in mm corner stitch to corner stitch. The range keeps
+        // it over 2° and under the square's side.
+        key: "shortEdge",
+        label: "Short edge",
+        min: 6,
+        max: 40,
+        step: 1,
+        defaultValue: CUBE_CORNER_SHORT_DEFAULT,
+        unit: "%",
+        lengthAngle: cubeCornerShortAngle,
+      },
+    ],
+    topology: (radius?: number, params?: PresetParams) => cubeCorner38(radius, params?.shortEdge),
   },
   {
     id: "starbag",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { cubeCornerShortAngle } from "@/lib/topology/footbagRule";
 import { presetById, resolvePresetParams } from "@/lib/topology/presets";
 import { groupPanelsByCongruence } from "@/lib/laser/congruence";
 import type { PanelTopology } from "@/lib/types";
@@ -48,7 +49,7 @@ interface Spec {
 
 const SPECS: Spec[] = [
   { id: "hexcap38", keys: ["pentSize", "hexSize"], fillers: 24, mains: { 5: 12, 6: 2 } },
-  { id: "cubecorner38", keys: ["squareSize", "hexSize"], fillers: 24, mains: { 4: 6, 6: 8 } },
+  { id: "cubecorner38", keys: ["shortEdge"], fillers: 24, mains: { 4: 6, 6: 8 } },
   { id: "starbag", keys: ["hexSize"], fillers: 12, mains: { 6: 20 } },
 ];
 
@@ -118,6 +119,11 @@ describe.each(SPECS)("$id", ({ id, keys, fillers, mains }) => {
     const short = [...chains.values()];
     expect(short.length).toBe(id === "starbag" ? 30 : 36);
     expect(Math.min(...short) * DEG).toBeGreaterThan(2);
+    if (id === "cubecorner38") {
+      // One slider sets every short side, both kinds, to one length.
+      expect(Math.max(...short) - Math.min(...short)).toBeLessThan(1e-9);
+      expect(short[0]).toBeCloseTo(cubeCornerShortAngle(values.shortEdge ?? preset.params![0].defaultValue), 9);
+    }
     // Densified stitched seams are pieces of a side; compare whole sides.
     const mainSide = Math.min(
       ...main.map((p) => {
