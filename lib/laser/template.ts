@@ -69,6 +69,12 @@ export interface HoleCountConvention {
    * its two big-hex sides). Not a stitch hole: not counted in edgeHoles.
    */
   markEdge?: (topo: PanelTopology, panelId: string, neighborId: string) => boolean;
+  /**
+   * Where a filler's two unstitched sides meet at a point (GP(2,0): three
+   * hexagons meet there), add a tie hole, extended past the point like the
+   * corner tips. Not counted in edgeHoles.
+   */
+  pointHoles?: boolean;
 }
 
 export function buildLaserTemplate(
@@ -172,9 +178,11 @@ export function holeCountGapMm(
 }
 
 /**
- * Count-controlled designs: the shortest and longest unstitched side
- * between two stitched ones, as the templates label it (corner stitch to
- * corner stitch). GP(3,0)'s Short edge slider reads this.
+ * Count-controlled designs: the shortest and longest unstitched side next
+ * to a stitched one, as the templates label it (corner stitch to corner
+ * stitch). GP(2,0)'s short sides pair up at a point where three hexagons
+ * meet, so each has a stitched side at one end only. The Short edge
+ * sliders read this.
  */
 export function unstitchedSideMm(
   topo: PanelTopology,
@@ -187,7 +195,7 @@ export function unstitchedSideMm(
     const t = buildLaserTemplate(topo, cls, settings, options);
     const n = t.edgeHoles.length;
     t.edgeHoles.forEach((holes, r) => {
-      if (holes === 0 && t.edgeHoles[(r + n - 1) % n] > 0 && t.edgeHoles[(r + 1) % n] > 0) {
+      if (holes === 0 && (t.edgeHoles[(r + n - 1) % n] > 0 || t.edgeHoles[(r + 1) % n] > 0)) {
         lengths.push(t.edgeLengths[r].lengthMm);
       }
     });
@@ -689,7 +697,8 @@ interface CornerExtension {
  * span between two extended corners slides out to join the extension
  * tips, its displacement blending linearly from the start tip's offset to
  * the end tip's, so the edge keeps its shape and the outline stays
- * continuous (the stitched edge runs straight on into its tip).
+ * continuous (the stitched edge runs straight on into its tip). GP(2,0)'s
+ * points count as extended corners (see pointHoles).
  */
 function extendEdgeEnds(
   samples: OutlineSample[],
@@ -1291,6 +1300,41 @@ function placeStitchHoles(
       placeFlat(Math.min(flatSpan - 0.3, patternStart + span * gapScale + spacing * gapScale));
     }
     edgeHoles.push(n + (extras ? 2 : 0));
+  }
+  if (options.holeCount?.pointHoles) {
+    // Each short side slides out, keeping its direction, until it passes
+    // through its corner tip; the point goes where the two meet, so it
+    // keeps the panel's angle there.
+    const wrap = (s: number) => ((s % totalLength) + totalLength) % totalLength;
+    const same = (a: number, b: number) => {
+      const d = Math.abs(wrap(a) - wrap(b));
+      return Math.min(d, totalLength - d) < 1e-6;
+    };
+    const tipAt = (s: number) => cornerExtensions.find((e) => same(e.s, s))?.offset;
+    const at = (s: number) => pointAtArcLength(samples, s, totalLength);
+    const points: { s: number; offset: Vec2 }[] = [];
+    for (const first of unstitchedSpans) {
+      const s = first.s0 + first.len;
+      const second = unstitchedSpans.find((sp) => same(sp.s0, s));
+      const tip1 = tipAt(first.s0);
+      const tip2 = second && tipAt(second.s0 + second.len);
+      if (!second || !tip1 || !tip2) continue;
+      const p = at(s);
+      const a = at(first.s0);
+      const b = at(second.s0 + second.len);
+      const t1 = { x: a.x + tip1.x, y: a.y + tip1.y };
+      const t2 = { x: b.x + tip2.x, y: b.y + tip2.y };
+      const d1 = { x: p.x - a.x, y: p.y - a.y };
+      const d2 = { x: b.x - p.x, y: b.y - p.y };
+      // t1 + λ·d1 = t2 + μ·d2
+      const det = d1.x * -d2.y - d1.y * -d2.x;
+      if (Math.abs(det) < 1e-9) continue;
+      const lambda = ((t2.x - t1.x) * -d2.y - (t2.y - t1.y) * -d2.x) / det;
+      const q = { x: t1.x + lambda * d1.x, y: t1.y + lambda * d1.y };
+      points.push({ s: wrap(s), offset: { x: q.x - p.x, y: q.y - p.y } });
+      holes.push(q);
+    }
+    cornerExtensions.push(...points);
   }
   return { holes, markerHoles, edgeHoles, unstitchedSpans, cornerExtensions, runs };
 }

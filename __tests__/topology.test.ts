@@ -16,7 +16,7 @@ import {
   PRESETS,
 } from "@/lib/topology/presets";
 import { morphFeaturePanels } from "@/lib/topology/panelScaleWarp";
-import { goldberg11, goldbergClassI } from "@/lib/topology/goldberg";
+import { goldberg11, goldbergClassI, gp2ShortEdgeAngle } from "@/lib/topology/goldberg";
 import { projectToSphere } from "@/lib/mesh/projectToSphere";
 import { subdivideTopology, getPanelTriangles } from "@/lib/mesh/subdivide";
 import { groupPanelsByCongruence } from "@/lib/laser/congruence";
@@ -184,8 +184,8 @@ describe("goldbergClassI(m) — GP(m, 0)", () => {
 
   it("shortEdge param: uniform short edges, topology stable, inverse coupling", () => {
     // GP(3,0)/GP(4,0) with the param relax so the short edges (spokes +
-    // opposite) are all EQUAL; GP(2,0) omits it and stays the raw
-    // Goldberg. The panel count/shapes are fixed across the range; and a
+    // opposite) are all EQUAL (GP(2,0) sets them exactly; tested below).
+    // The panel count/shapes are fixed across the range; and a
     // shorter short edge ⟺ bigger pentagon (the physical bag's coupling).
     const shortEdges = (t: ReturnType<typeof goldbergClassI>) => {
       const pentIds = new Set(
@@ -285,6 +285,31 @@ describe("goldbergClassI(m) — GP(m, 0)", () => {
       expect(lM.spoke).toBeGreaterThan(dM.spoke);
       expect(sM.pentEdge).toBeGreaterThan(dM.pentEdge); // shorter spoke → bigger pentagon
       expect(lM.pentEdge).toBeLessThan(dM.pentEdge);
+    }
+  });
+
+  it.each([12, 46.351, 100])("GP(2,0) at shortEdge %s%%: all 60 short sides exact, pentagons regular, hexes convex", (pct) => {
+    const t = goldbergClassI(2, 1, pct);
+    const pent = new Set(t.panels.filter((p) => p.shape === "pentagon").map((p) => p.id));
+    const short = t.edges.filter((e) => !pent.has(e.panelA) && !pent.has(e.panelB!));
+    expect(short).toHaveLength(60);
+    for (const e of short) {
+      expect(t.vertices[e.vertexA].angleTo(t.vertices[e.vertexB])).toBeCloseTo(gp2ShortEdgeAngle(pct), 9);
+    }
+    const shortest = Math.min(...short.map((e) => t.vertices[e.vertexA].angleTo(t.vertices[e.vertexB])));
+    for (const p of t.panels) {
+      const loop = p.vertexIndices.map((i) => t.vertices[i]);
+      const sides = loop.map((v, i) => v.angleTo(loop[(i + 1) % loop.length]));
+      if (p.shape === "pentagon") {
+        expect(Math.max(...sides) - Math.min(...sides)).toBeLessThan(1e-9);
+        // Stitched sides stay longer than the unstitched short ones.
+        expect(Math.min(...sides)).toBeGreaterThan(shortest);
+      }
+      loop.forEach((v, i) => {
+        const a = loop[(i + loop.length - 1) % loop.length];
+        const b = loop[(i + 1) % loop.length];
+        expect(Math.sign(v.clone().sub(a).cross(b.clone().sub(v)).dot(v))).toBe(1);
+      });
     }
   });
 });

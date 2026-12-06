@@ -476,7 +476,18 @@
     "glbPath": "/presets/gp2.glb",
     "thumbPath": "/presets/thumbs/gp2.glb",
     "panelCount": 42,
-    "shapeSignature": "12p+30h"
+    "shapeSignature": "12p+30h",
+    "params": [
+      {
+        "key": "shortEdge",
+        "label": "Short edge",
+        "min": 12,
+        "max": 100,
+        "step": 1,
+        "defaultValue": 46.351,
+        "unit": "%"
+      }
+    ]
   },
   {
     "slug": "gp3",

@@ -584,9 +584,9 @@ export function shortEdgePctToShortScale(pct: number): number {
  *   - m=3 → 92 panels    (12 pent, 80 hex)
  *   - m=4 → 162 panels   (12 pent, 150 hex)
  *
- * When `shortEdgePct` is given (GP 3,0 / GP 4,0), the short hex-hex edges
- * are relaxed to a single length (see relaxShortEdges); GP(2,0) omits it
- * and stays the raw spherical Goldberg.
+ * When `shortEdgePct` is given, the short hex-hex edges all take one
+ * length: set exactly on GP(2,0) (setGp2ShortEdges), relaxed toward it on
+ * GP(3,0) / GP(4,0) (relaxShortEdges).
  */
 export function goldbergClassI(
   m: number,
@@ -606,9 +606,52 @@ export function goldbergClassI(
   for (const v of topo.vertices) v.setLength(radius);
 
   if (shortEdgePct !== undefined) {
-    relaxShortEdges(topo, shortEdgePctToShortScale(shortEdgePct), radius);
+    if (m === 2) setGp2ShortEdges(topo, gp2ShortEdgeAngle(shortEdgePct), radius);
+    else relaxShortEdges(topo, shortEdgePctToShortScale(shortEdgePct), radius);
   }
   return topo;
+}
+
+/**
+ * GP(2,0)'s short sides each run from a pentagon corner to a face centre,
+ * where three hexagons meet, and by symmetry the corner lies on the arc
+ * from its pentagon's centre to that face centre. Sliding every corner
+ * along its arc sets all 60 short sides to `shortAngle` exactly; the
+ * pentagons stay regular.
+ */
+function setGp2ShortEdges(topo: PanelTopology, shortAngle: number, radius: number): void {
+  const V = topo.vertices;
+  const moved = new Map<number, Vector3>();
+  for (const panel of topo.panels) {
+    if (panel.shape !== "pentagon") continue;
+    const loop = panel.vertexIndices;
+    const centre = loop.reduce((s, i) => s.add(V[i].clone().normalize()), new Vector3()).normalize();
+    for (const c of loop) {
+      const e = topo.edges.find(
+        (x) => (x.vertexA === c || x.vertexB === c) && !loop.includes(x.vertexA === c ? x.vertexB : x.vertexA),
+      )!;
+      const f = V[e.vertexA === c ? e.vertexB : e.vertexA].clone().normalize();
+      const toward = centre.clone().sub(f.clone().multiplyScalar(f.dot(centre))).normalize();
+      moved.set(
+        c,
+        f.multiplyScalar(Math.cos(shortAngle)).addScaledVector(toward, Math.sin(shortAngle)).multiplyScalar(radius),
+      );
+    }
+  }
+  for (const [i, p] of moved) V[i].copy(p);
+}
+
+let gp2RawShort: number | null = null;
+
+/** GP(2,0)'s short side as an angle on the unit sphere: 100% = the plain Goldberg's. */
+export function gp2ShortEdgeAngle(pct: number): number {
+  if (gp2RawShort === null) {
+    const topo = goldbergClassI(2, 1);
+    const pent = topo.panels.find((p) => p.shape === "pentagon")!.vertexIndices;
+    const e = topo.edges.find((x) => pent.includes(x.vertexA) !== pent.includes(x.vertexB))!;
+    gp2RawShort = topo.vertices[e.vertexA].angleTo(topo.vertices[e.vertexB]);
+  }
+  return (pct / 100) * gp2RawShort;
 }
 
 

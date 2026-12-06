@@ -3,7 +3,7 @@ import type { HoleCountConvention } from "@/lib/laser/template";
 import type { LaserSettings } from "@/lib/laser/types";
 import { panelId, type PanelColors, type PanelTopology } from "@/lib/types";
 import { topologyFromFaces } from "./fromFaces";
-import { goldbergClassI, gp3ShortEdgeAngle } from "./goldberg";
+import { goldbergClassI, gp2ShortEdgeAngle, gp3ShortEdgeAngle } from "./goldberg";
 import { baseball } from "./baseball";
 import { spiral } from "./spiral";
 import {
@@ -466,6 +466,10 @@ const SHORT_EDGE_PARAM: PresetParamDef = {
   unit: "%",
 };
 
+// GP(2,0)'s default Short edge: 4.00mm corner stitch to corner stitch at the
+// template's 1.8in and 8 holes.
+const GP2_SHORT_DEFAULT = 46.351;
+
 // Circle radius as a percent of the default: 100% = Circle Soccer's
 // circles through the soccer ball's pentagon corners (Circle Soccer 6 keeps
 // the same radius-to-nearest-neighbour ratio). Capped at 150% — neighbouring
@@ -496,6 +500,9 @@ const SOCCER_HOLE_COUNT = {
   isFiller: (_topo: PanelTopology, id: string) => id.endsWith("_hexagon"),
   matchSide: "pentagon side",
 };
+// GP(2,0): every hexagon is a filler, as on the soccer ball, and each hexagon
+// end is a point where three hexagons meet; a tie hole there joins them.
+const GP2_HOLE_COUNT = { ...SOCCER_HOLE_COUNT, pointHoles: true };
 const GP3_HOLE_COUNT = {
   isFiller: (topo: PanelTopology, id: string) =>
     id.endsWith("_hexagon") &&
@@ -912,7 +919,17 @@ export const PRESETS: PresetEntry[] = [
     warp: kaleidoscopeWarp,
     defaultColors: kaleidoscopeColors,
   },
-  { id: "gp2", label: "GP(2,0)", panels: 42, topology: (r?: number) => goldbergClassI(2, r) },
+  {
+    id: "gp2",
+    label: "GP(2,0)",
+    panels: 42,
+    // Every short side is set exactly (no relaxation); 100% = the plain
+    // Goldberg. Shown, and stepped, in mm corner stitch to corner stitch.
+    params: [{ ...SHORT_EDGE_PARAM, min: 12, max: 100, step: 1, defaultValue: GP2_SHORT_DEFAULT, lengthAngle: gp2ShortEdgeAngle }],
+    laserHoleCount: GP2_HOLE_COUNT,
+    laserDefaults: { hexEdgeHoles: 8 },
+    topology: (radius?: number, params?: PresetParams) => goldbergClassI(2, radius, params?.shortEdge ?? GP2_SHORT_DEFAULT),
+  },
   {
     id: "gp3",
     label: "GP(3,0)",

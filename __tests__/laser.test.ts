@@ -418,6 +418,43 @@ describe("physical calibration", () => {
   });
 });
 
+describe("corner extension holes", () => {
+  // The outline grows to meet each extension tip, so a tip hole sits as
+  // far from the cut as every other hole. GP(2,0)'s short sides have a tip
+  // at one end only; they once stayed put and left the tips near the edge.
+  it.each(["soccer", "gp2"])("%s: every hole sits bite depth from the cut", (presetId) => {
+    const preset = presetById(presetId)!;
+    const topo = topoOf(presetId);
+    const settings = { ...SETTINGS, hexEdgeHoles: 8 };
+    for (const cls of groupPanelsByCongruence(topo)) {
+      const t = buildLaserTemplate(topo, cls, settings, { holeCount: preset.laserHoleCount });
+      const cut = parsePathPoints(t.cutPath);
+      const d = t.holes.map((h) => distToPolyline(h, cut));
+      expect(Math.min(...d)).toBeGreaterThan(settings.biteDepthMm - 0.1);
+    }
+  });
+
+  it.each([15, 46.351, 100])("gp2 at %s%%: a tie hole on each point, keeping the model's 120° point", (shortEdge) => {
+    const preset = presetById("gp2")!;
+    const topo = topoOf("gp2", { shortEdge });
+    const settings = { ...SETTINGS, hexEdgeHoles: 8 };
+    const hex = groupPanelsByCongruence(topo).find((c) => c.label.startsWith("Hex"))!;
+    const t = buildLaserTemplate(topo, hex, settings, { holeCount: preset.laserHoleCount });
+    expect(t.edgeHoles).toEqual([0, 8, 0, 0, 8, 0]);
+    // 8 per long side, plus the two tie holes (not counted per side), last.
+    expect(t.holes).toHaveLength(18);
+    for (const p of t.holes.slice(-2)) {
+      const [a, b] = t.holes
+        .slice(0, -2)
+        .sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
+      const cos =
+        ((a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y)) /
+        (Math.hypot(a.x - p.x, a.y - p.y) * Math.hypot(b.x - p.x, b.y - p.y));
+      expect(Math.abs((Math.acos(cos) * 180) / Math.PI - 120)).toBeLessThan(4);
+    }
+  });
+});
+
 describe("cut outline offset", () => {
   it.each(["tetra", "soccer", "trionda"])(
     "%s: cut path stays bite-depth away from the seam",
