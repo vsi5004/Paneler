@@ -427,19 +427,19 @@ describe("corner extension holes", () => {
     const topo = topoOf(presetId);
     const settings = { ...SETTINGS, hexEdgeHoles: 8 };
     for (const cls of groupPanelsByCongruence(topo)) {
-      const t = buildLaserTemplate(topo, cls, settings, { holeCount: preset.laserHoleCount });
+      const t = buildLaserTemplate(topo, cls, settings, { holeCount: preset.laserHoleCount, gatherCorrection: preset.gatherCorrection });
       const cut = parsePathPoints(t.cutPath);
       const d = t.holes.map((h) => distToPolyline(h, cut));
       expect(Math.min(...d)).toBeGreaterThan(settings.biteDepthMm - 0.1);
     }
   });
 
-  it.each([15, 46.351, 100])("gp2 at %s%%: a tie hole on each point, keeping the model's 120° point", (shortEdge) => {
+  it.each([15, 50.86, 100])("gp2 at %s%%: a tie hole on each point, keeping the model's 120° point", (shortEdge) => {
     const preset = presetById("gp2")!;
     const topo = topoOf("gp2", { shortEdge });
     const settings = { ...SETTINGS, hexEdgeHoles: 8 };
     const hex = groupPanelsByCongruence(topo).find((c) => c.label.startsWith("Hex"))!;
-    const t = buildLaserTemplate(topo, hex, settings, { holeCount: preset.laserHoleCount });
+    const t = buildLaserTemplate(topo, hex, settings, { holeCount: preset.laserHoleCount, gatherCorrection: preset.gatherCorrection });
     expect(t.edgeHoles).toEqual([0, 8, 0, 0, 8, 0]);
     // 8 per long side, plus the two tie holes (not counted per side), last.
     expect(t.holes).toHaveLength(18);

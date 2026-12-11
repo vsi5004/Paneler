@@ -467,8 +467,8 @@ const SHORT_EDGE_PARAM: PresetParamDef = {
 };
 
 // GP(2,0)'s default Short edge: 4.00mm corner stitch to corner stitch at the
-// template's 1.8in and 8 holes.
-const GP2_SHORT_DEFAULT = 46.351;
+// template's 1.8in and 8 holes, at its 1.06 gather correction.
+const GP2_SHORT_DEFAULT = 50.86;
 
 // Circle radius as a percent of the default: 100% = Circle Soccer's
 // circles through the soccer ball's pentagon corners (Circle Soccer 6 keeps
@@ -923,6 +923,9 @@ export const PRESETS: PresetEntry[] = [
     id: "gp2",
     label: "GP(2,0)",
     panels: 42,
+    // Calibrated from stitched bags: at the default 1.18, 1.95in came out
+    // 2.17in and 1.7in came out 1.89in, so 1.18 × 1.95 / 2.17 ≈ 1.06.
+    gatherCorrection: 1.06,
     // Every short side is set exactly (no relaxation); 100% = the plain
     // Goldberg. Shown, and stepped, in mm corner stitch to corner stitch.
     params: [{ ...SHORT_EDGE_PARAM, min: 12, max: 100, step: 1, defaultValue: GP2_SHORT_DEFAULT, lengthAngle: gp2ShortEdgeAngle }],

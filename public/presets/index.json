@@ -484,7 +484,7 @@
         "min": 12,
         "max": 100,
         "step": 1,
-        "defaultValue": 46.351,
+        "defaultValue": 50.86,
         "unit": "%"
       }
     ]

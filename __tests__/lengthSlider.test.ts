@@ -11,7 +11,7 @@ describe("Short edge slider in mm", () => {
     const preset = presetById(id)!;
     const def = preset.params!.find((d) => d.lengthAngle)!;
     const settings = { ...defaultLaserSettings(), ...preset.laserDefaults };
-    const options = { holeCount: preset.laserHoleCount };
+    const options = { holeCount: preset.laserHoleCount, gatherCorrection: preset.gatherCorrection };
     const offsets = templateLengthOffsets(preset, def, {}, settings, options);
     for (const value of [def.min + 3.3, (def.min + def.max) / 2 + 1.7, def.max - 2.9]) {
       const topo = preset.topology(SPHERE_RADIUS, resolvePresetParams(preset, { [def.key]: value }));
@@ -29,7 +29,7 @@ describe("Short edge slider in mm", () => {
     const def = preset.params![0];
     const settings = { ...defaultLaserSettings(), ...preset.laserDefaults };
     const topo = preset.topology(SPHERE_RADIUS, resolvePresetParams(preset));
-    const side = unstitchedSideMm(topo, settings, { holeCount: preset.laserHoleCount })!;
+    const side = unstitchedSideMm(topo, settings, { holeCount: preset.laserHoleCount, gatherCorrection: preset.gatherCorrection })!;
     expect((side.minMm + side.maxMm) / 2).toBeCloseTo(4, 2);
     // Cube-and-corner's two kinds of short side are equal seams; their
     // stitch-to-stitch labels differ by the corner holes' offsets.
